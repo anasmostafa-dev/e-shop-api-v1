@@ -12,14 +12,15 @@ const { sanitizeUser } = require("../utils/sanitizaData");
 // Helper function to generatetoken and send it in cookies
 const createSendToken = (user, statusCode, res, data) => {
   const token = generateToken(user._id);
+  const isProduction = process.env.NODE_ENV === "production";
 
   const cookieExpiresInDays =
     parseInt(process.env.JWT_COOKIE_EXPIRES_IN, 10) || 90;
   const cookieOptions = {
     expires: new Date(Date.now() + cookieExpiresInDays * 24 * 60 * 60 * 1000),
     httpOnly: true, // Secure: XSS
-    secure: process.env.NODE_ENV === "production", // allow production only protocol HTTPS
-    sameSite: "lax", // Secure: CSRF
+    secure: isProduction, // allow production only protocol HTTPS
+    sameSite: "none", // Secure: CSRF
   };
 
   res.cookie("token", token, cookieOptions);
