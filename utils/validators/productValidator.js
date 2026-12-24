@@ -102,7 +102,10 @@ exports.createProductValidator = [
 
       // verify for subcategory belong to category or no
       const isBelonging = subCategory.every(
-        (sub) => sub.category.toString() === req.body.category,
+        (sub) => {
+          const categoryId = sub.category?._id || sub.category;
+          return categoryId?.toString() === String(req.body.category);
+        },
       );
 
       if (!isBelonging) {
