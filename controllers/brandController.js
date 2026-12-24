@@ -6,6 +6,7 @@ const asyncHandler = require("express-async-handler");
 const brandModel = require("../models/brandModel");
 const factory = require("./factoryHandler");
 const { uploadSingleImg } = require("../middlewares/uploadImageMiddleware");
+const productModel = require("../models/productModel");
 
 // upload single image
 exports.uploadeBrandImg = uploadSingleImg("image");
@@ -51,3 +52,62 @@ exports.updateBrand = factory.updateOne(brandModel);
 // @desc   : Delete specific brand
 // @access : Private
 exports.deleteBrand = factory.deleteOne(brandModel);
+
+// @route   : GET /api/v1/brands/stats
+// @desc    : Get brands KPIs (total, used, unused)
+// @access  : protected/admin-manager
+exports.getBrandsStats = asyncHandler(async (req, res, next) => {
+  const statsResult = await brandModel.aggregate([
+    {
+      $lookup: {
+        from: productModel.collection.name,
+        localField: "_id",
+        foreignField: "brand",
+        as: "linkedProducts",
+      },
+    },
+    {
+      $addFields: {
+        isUsed: { $gt: [{ $size: "$linkedProducts" }, 0] },
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        totalBrands: { $sum: 1 },
+        usedBrands: {
+          $sum: {
+            $cond: ["$isUsed", 1, 0],
+          },
+        },
+        unusedBrands: {
+          $sum: {
+            $cond: ["$isUsed", 0, 1],
+          },
+        },
+      },
+    },
+  ]);
+
+  const doc = statsResult[0] || {
+    totalBrands: 0,
+    usedBrands: 0,
+    unusedBrands: 0,
+  };
+
+  const totalBrands = doc.totalBrands || 0;
+  const usedBrands = doc.usedBrands || 0;
+  const unusedBrands = doc.unusedBrands || 0;
+  const usageRate =
+    totalBrands > 0 ? Number(((usedBrands / totalBrands) * 100).toFixed(1)) : 0;
+
+  res.status(200).json({
+    status: "Success",
+    data: {
+      totalBrands,
+      usedBrands,
+      unusedBrands,
+      usageRate,
+    },
+  });
+});

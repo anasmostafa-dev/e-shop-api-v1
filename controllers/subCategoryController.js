@@ -1,5 +1,7 @@
+const productModel = require("../models/productModel");
 const SubCategoryModel = require("../models/subCategoryModel");
 const factory = require("./factoryHandler");
+const asyncHandler = require("express-async-handler");
 
 // @desc   : MW for getAllSubCategories
 exports.createFilterObject = (req, res, next) => {
@@ -42,3 +44,70 @@ exports.updateSubCategory = factory.updateOne(SubCategoryModel);
 // @desc   : Delete specific subCategory
 // @access : Private
 exports.deleteSubCategory = factory.deleteOne(SubCategoryModel);
+
+// @route   : GET /api/v1/subcategories/stats
+// @desc    : Get subcategories KPIs (Admin/Manager)
+// @access  : protected/admin-manager
+exports.getSubCategoriesStats = asyncHandler(async (req, res, next) => {
+  const [subAgg] = await SubCategoryModel.aggregate([
+    {
+      $group: {
+        _id: null,
+        totalSubCategories: { $sum: 1 },
+        linkedMainCategories: { $addToSet: "$category" },
+        subIds: { $push: "$_id" },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        totalSubCategories: 1,
+        subIds: 1,
+        mainCategoriesCount: {
+          $size: {
+            $filter: {
+              input: "$linkedMainCategories",
+              as: "catId",
+              cond: {
+                $and: [
+                  { $ne: ["$$catId", null] },
+                  { $ne: ["$$catId", undefined] },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+  ]);
+
+  const doc = subAgg || {
+    totalSubCategories: 0,
+    mainCategoriesCount: 0,
+    subIds: [],
+  };
+
+  const totalSubCategories = doc.totalSubCategories || 0;
+  const mainCategoriesCount = doc.mainCategoriesCount || 0;
+
+  const linkedProducts = doc.subIds?.length
+    ? await productModel.countDocuments({
+        subcategory: { $in: doc.subIds },
+      })
+    : 0;
+
+  const avgProductsPerSub =
+    totalSubCategories > 0
+      ? Math.round(linkedProducts / totalSubCategories)
+      : 0;
+
+  res.status(200).json({
+    status: "Success",
+    data: {
+      totalSubCategories,
+      mainCategoriesCount,
+      linkedProducts,
+      avgProductsPerSub,
+    },
+  });
+});

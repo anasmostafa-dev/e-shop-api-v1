@@ -8,6 +8,7 @@ const {
   deleteSubCategory,
   setCategoryidToBody,
   createFilterObject,
+  getSubCategoriesStats,
 } = require("../controllers/subCategoryController");
 
 const {
@@ -34,6 +35,10 @@ router
     createFilterObject,
     /* #swagger.tags = ['SubCategories'] */ getAllSubCategories,
   );
+
+router
+  .route("/stats")
+  .get(protect, allowedTo("admin", "manager"), getSubCategoriesStats);
 router
   .route("/:id")
   .get(

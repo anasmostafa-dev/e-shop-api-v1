@@ -20,7 +20,7 @@ const reviewSchema = new mongoose.Schema(
     // Parent Reference
     product: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "product",
+      ref: "Product",
       required: [true, "Review must belong to product"],
     },
   },
@@ -28,7 +28,10 @@ const reviewSchema = new mongoose.Schema(
 );
 
 reviewSchema.pre(/^find/, function () {
-  this.populate({ path: "user", select: "name" });
+  this.populate({ path: "user", select: "name" }).populate({
+    path: "product",
+    select: "title coverImage",
+  });
 });
 
 reviewSchema.statics.calcAverageRatingsAndQuantity = async function (

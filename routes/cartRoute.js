@@ -7,6 +7,7 @@ const {
   deleteLoggedUserCart,
   updateItemQuantity,
   applyCouponOnCart,
+  removeCouponFromCart,
 } = require("../controllers/cartController");
 const {
   addProductToCartValidator,
@@ -30,6 +31,10 @@ router
 router
   .route("/applyCoupon")
   .put(applyCouponValidator, /* #swagger.tags = ['Cart'] */ applyCouponOnCart);
+
+router
+  .route("/coupon")
+  .delete(/* #swagger.tags = ['Cart'] */ removeCouponFromCart);
 
 router
   .route("/:itemId")

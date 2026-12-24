@@ -24,6 +24,7 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: [true, "password is required"],
       minlength: [6, "too short password, minimum character is: 6"],
+      select: false,
     },
     passwordChangedAt: Date,
     passwordResetCode: String,

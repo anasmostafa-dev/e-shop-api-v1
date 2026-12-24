@@ -8,6 +8,7 @@ const {
   deleteProduct,
   uploadImagesProduct,
   resizeImageProduct,
+  getProductsStats,
 } = require("../controllers/productController");
 
 const subCategoryRoute = require("./subCategoryRoute");
@@ -36,6 +37,10 @@ router
     createProductValidator,
     /* #swagger.tags = ['Products'] */ createProduct,
   );
+
+router
+  .route("/stats")
+  .get(protect, allowedTo("admin", "manager"), getProductsStats);
 router
   .route("/:id")
   .get(getProductValidator, /* #swagger.tags = ['Products'] */ getProduct)

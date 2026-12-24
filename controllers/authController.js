@@ -48,7 +48,9 @@ exports.signup = asyncHandler(async (req, res, next) => {
 // @desc   : login user
 // @access : public
 exports.login = asyncHandler(async (req, res, next) => {
-  const user = await userModel.findOne({ email: req.body.email });
+  const user = await userModel
+    .findOne({ email: req.body.email })
+    .select("+password");
 
   if (!user || !(await bcrypt.compare(req.body.password, user.password))) {
     return next(new ApiError("Incorrect email or password", 401));
@@ -228,6 +230,8 @@ exports.forgotPassword = asyncHandler(async (req, res, next) => {
       html: htmlMessage,
     });
   } catch (err) {
+    console.error("FORGOT_PASSWORD_SEND_EMAIL_ERROR:", err);
+
     user.passwordResetCode = undefined;
     user.passwordResetCodeExpires = undefined;
     user.passwordResetCodeVerified = undefined;

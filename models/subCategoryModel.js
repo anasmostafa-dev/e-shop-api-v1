@@ -24,4 +24,8 @@ const subCategorySchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+subCategorySchema.pre(/^find/, function () {
+  this.populate({ path: "category", select: "name" });
+});
+
 module.exports = mongoose.model("subCategory", subCategorySchema);

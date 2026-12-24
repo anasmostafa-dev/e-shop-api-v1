@@ -8,6 +8,8 @@ const {
   deleteCategory,
   uploadeCategoryImg,
   resizeImageCategory,
+  getCategoriesStats,
+  getTopCategories,
 } = require("../controllers/categoryController");
 
 const subCategoryRoute = require("./subCategoryRoute");
@@ -35,6 +37,15 @@ router
     createCategoryValidator,
     /* #swagger.tags = ['Categories'] */ createCategory,
   );
+
+router
+  .route("/stats")
+  .get(protect, allowedTo("admin", "manager"), getCategoriesStats);
+
+router
+  .route("/top-selling")
+  .get(protect, allowedTo("admin", "manager"), getTopCategories);
+
 router
   .route("/:id")
   .get(getCategoryValidator, /* #swagger.tags = ['Categories'] */ getCategory)

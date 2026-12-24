@@ -136,7 +136,7 @@ exports.updateMyPassword = asyncHandler(async (req, res, next) => {
   res.status(200).json({ data: user, token });
 });
 
-// @route  : UPDATE /api/v1/users/updateMe
+// @route  : PUT /api/v1/users/updateMe
 // @desc   : Update logged user data
 // @access : Private/protect
 exports.updateLoggedUserData = asyncHandler(async (req, res, next) => {
@@ -157,7 +157,7 @@ exports.updateLoggedUserData = asyncHandler(async (req, res, next) => {
     );
   }
 
-  res.status(200).json({ data: user });
+  res.status(200).json({ status: "success", data: user });
 });
 
 // @route   : DELETE /api/v1/users/deactivate
@@ -167,17 +167,56 @@ exports.deactivateLoggedUserData = asyncHandler(async (req, res, next) => {
   const user = await userModel.findByIdAndUpdate(
     req.user._id,
     { isActive: false },
-    { new: true }
+    { new: true },
   );
 
   if (!user) {
     return next(
-      new ApiError(`Not found user belong to this id: ${req.user._id}`, 404)
+      new ApiError(`Not found user belong to this id: ${req.user._id}`, 404),
     );
   }
 
   res.status(200).json({
     status: "success",
     message: "User deactivated successfully",
+  });
+});
+
+// @route   : GET /api/v1/users/stats
+// @desc    : Get users KPIs (total, active, banned)
+// @access  : Private/admin/manager
+exports.getUsersStats = asyncHandler(async (req, res, next) => {
+  const statsResult = await userModel.aggregate([
+    {
+      $group: {
+        _id: null,
+        total: { $sum: 1 },
+        active: {
+          $sum: {
+            $cond: [{ $ne: ["$isActive", false] }, 1, 0],
+          },
+        },
+        banned: {
+          $sum: {
+            $cond: [{ $eq: ["$isActive", false] }, 1, 0],
+          },
+        },
+      },
+    },
+  ]);
+
+  const doc = statsResult[0] || {
+    total: 0,
+    active: 0,
+    banned: 0,
+  };
+
+  res.status(200).json({
+    status: "Success",
+    data: {
+      total: doc.total || 0,
+      active: doc.active || 0,
+      banned: doc.banned || 0,
+    },
   });
 });

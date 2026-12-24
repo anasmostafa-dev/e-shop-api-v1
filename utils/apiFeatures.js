@@ -11,7 +11,10 @@ class ApiFeatures {
     excludeFields.forEach((field) => delete queryStringObj[field]);
 
     let queryStr = JSON.stringify(queryStringObj); // Apply filteration using [gte, gt, lte, lt]
-    queryStr = queryStr.replace(/\b(gte|gt|lt|lte)\b/g, (match) => `$${match}`);
+    queryStr = queryStr.replace(
+      /(?<!\$)\b(gte|gt|lt|lte)\b/g,
+      (match) => `$${match}`,
+    );
 
     this.mongooseQuery = this.mongooseQuery.find(JSON.parse(queryStr));
     return this;

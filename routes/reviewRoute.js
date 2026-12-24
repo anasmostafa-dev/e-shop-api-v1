@@ -6,7 +6,8 @@ const {
   updateReview,
   deleteReview,
   setProductIdAndUserIdToBody,
-  createFilterObject
+  createFilterObject,
+  getReviewsStats,
 } = require("../controllers/reviewController");
 
 const { protect, allowedTo } = require("../controllers/authController");
@@ -29,6 +30,10 @@ router
     createReviewValidator,
     /* #swagger.tags = ['Reviews'] */ createReview,
   );
+
+router
+  .route("/stats")
+  .get(protect, allowedTo("admin", "manager"), getReviewsStats);
 
 router
   .route("/:id")

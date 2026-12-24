@@ -44,7 +44,10 @@ exports.updateReviewValidator = [
       if (!review) {
         throw new Error(`There is no review with this id: ${val}`);
       }
-      if (review.user.toString() !== req.user._id.toString()) {
+      const reviewOwnerId = review.user?._id
+        ? review.user._id.toString()
+        : review.user.toString();
+      if (reviewOwnerId !== req.user._id.toString()) {
         throw new Error("Your are not allowed to perform this action");
       }
     }),

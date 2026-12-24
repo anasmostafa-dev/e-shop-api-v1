@@ -58,7 +58,7 @@ const productSchema = new mongoose.Schema(
     },
     ratingsAvg: {
       type: Number,
-      default: 0,
+      default: 1,
       min: [1, "Rating average must be above or equal 1"],
       max: [5, "Rating average must be below or equal 5"],
     },
@@ -83,8 +83,16 @@ productSchema.virtual("reviews", {
 productSchema.pre(/^find/, function () {
   this.populate({
     path: "category",
-    select: "name -_id",
-  });
+    select: "name",
+  })
+    .populate({
+      path: "subcategory",
+      select: "name",
+    })
+    .populate({
+      path: "brand",
+      select: "name",
+    });
 });
 
 const setImageURL = (doc) => {

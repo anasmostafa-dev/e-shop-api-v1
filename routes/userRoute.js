@@ -14,6 +14,7 @@ const {
   updateMyPassword,
   updateLoggedUserData,
   deactivateLoggedUserData,
+  getUsersStats,
 } = require("../controllers/userController");
 const {
   createUserValidator,
@@ -51,6 +52,9 @@ router.put(
   "/deactivateMe",
   /* #swagger.tags = ['Users'] */ deactivateLoggedUserData,
 );
+router
+  .route("/stats")
+  .get(protect, allowedTo("admin", "manager"), getUsersStats);
 
 // Admin
 router.put(

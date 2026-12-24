@@ -7,20 +7,36 @@ const {
   getCoupon,
   updateCoupon,
   deleteCoupon,
+  getCouponsStats,
 } = require("../controllers/couponController");
 
 const router = express.Router();
 
-router.use(protect, allowedTo("manager", "admin"));
-
 router
   .route("/")
   .get(/* #swagger.tags = ['Coupons'] */ getAllCoupons)
-  .post(/* #swagger.tags = ['Coupons'] */ createCoupon);
+  .post(
+    protect,
+    allowedTo("admin", "manager"),
+    /* #swagger.tags = ['Coupons'] */ createCoupon,
+  );
+
+router
+  .route("/stats")
+  .get(protect, allowedTo("admin", "manager"), getCouponsStats);
+
 router
   .route("/:id")
-  .get(/* #swagger.tags = ['Coupons'] */ getCoupon)
-  .put(/* #swagger.tags = ['Coupons'] */ updateCoupon)
-  .delete(/* #swagger.tags = ['Coupons'] */ deleteCoupon);
+  .get(protect, /* #swagger.tags = ['Coupons'] */ getCoupon)
+  .put(
+    protect,
+    allowedTo("admin", "manager"),
+    /* #swagger.tags = ['Coupons'] */ updateCoupon,
+  )
+  .delete(
+    protect,
+    allowedTo("admin", "manager"),
+    /* #swagger.tags = ['Coupons'] */ deleteCoupon,
+  );
 
 module.exports = router;

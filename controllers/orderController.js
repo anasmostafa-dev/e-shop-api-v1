@@ -7,36 +7,43 @@ const userModel = require("../models/userModel");
 const factory = require("./factoryHandler");
 const ApiError = require("../utils/apiError");
 
-// 1- refactor shipping address logic          (Done)
-// 2- refactor create order (cash, card)       (Done)
-
 // helper function to process shipping address
 const getShippingAddress = async (req) => {
-  let shippingAddress;
+  const addressId = req.body?.addressId || req.query?.addressId;
+  const shippingAddressFromInput =
+    req.body?.shippingAddress ||
+    (req.query?.details || req.query?.city || req.query?.phone
+      ? {
+          details: req.query.details,
+          phone: req.query.phone,
+          city: req.query.city,
+          postalCode: req.query.postalCode || "",
+        }
+      : null);
 
-  if (req.body.addressId) {
+  if (addressId) {
     const user = await userModel.findById(req.user._id);
-    const userAddress = user.addresses.find(
-      (addr) => addr._id.toString() === req.body.addressId,
+    const userAddress = user?.addresses?.find(
+      (addr) => addr._id.toString() === addressId.toString(),
     );
 
     if (!userAddress) {
       throw new ApiError("Address not found in your saved addresses", 404);
     }
 
-    shippingAddress = {
+    return {
       details: userAddress.details,
       phone: userAddress.phone,
       city: userAddress.city,
       postalCode: userAddress.postalCode,
     };
-  } else if (req.body.shippingAddress) {
-    shippingAddress = req.body.shippingAddress;
-  } else {
-    throw new ApiError("Please provide a shipping address or addressId", 400);
   }
 
-  return shippingAddress;
+  if (shippingAddressFromInput) {
+    return shippingAddressFromInput;
+  }
+
+  throw new ApiError("Please provide a shipping address or addressId", 400);
 };
 
 // helper function to create order from cart
@@ -161,6 +168,9 @@ exports.updateOrderStatus = asyncHandler(async (req, res, next) => {
     return next(new ApiError(`There is no order for this id: ${id}`, 404));
   }
 
+  if (order.status === "cancelled") {
+    return next(new ApiError("Cannot change status of a cancelled order", 400));
+  }
   order.status = status;
 
   if (status === "delivered") {
@@ -258,7 +268,7 @@ exports.checkoutSession = asyncHandler(async (req, res, next) => {
       },
     ],
     mode: "payment",
-    success_url: `${req.protocol}://${req.get("host")}/orders`,
+    success_url: `${req.protocol}://${req.get("host")}/account/orders`,
     cancel_url: `${req.protocol}://${req.get("host")}/cart`,
     customer_email: req.user.email,
     client_reference_id: req.params.cartId,
@@ -322,4 +332,100 @@ exports.webhookCheckout = asyncHandler(async (req, res, next) => {
     await createCardOrder(session);
   }
   res.status(200).json({ received: true });
+});
+
+// @route   : GET /api/v1/orders/stats
+// @desc    : Get orders KPIs & statistics (Admin/Manager)
+// @access  : protected/admin-manager
+exports.getOrdersStats = asyncHandler(async (req, res, next) => {
+  const statsResult = await orderModel.aggregate([
+    {
+      $facet: {
+        summary: [
+          {
+            $group: {
+              _id: null,
+              totalOrders: { $sum: 1 },
+              activeRevenue: {
+                $sum: {
+                  $cond: [
+                    { $ne: ["$status", "cancelled"] },
+                    { $ifNull: ["$totalOrderPrice", 0] },
+                    0,
+                  ],
+                },
+              },
+              paidRevenue: {
+                $sum: {
+                  $cond: [
+                    {
+                      $and: [
+                        { $eq: ["$isPaid", true] },
+                        { $ne: ["$status", "cancelled"] },
+                      ],
+                    },
+                    { $ifNull: ["$totalOrderPrice", 0] },
+                    0,
+                  ],
+                },
+              },
+              paidOrdersCount: {
+                $sum: {
+                  $cond: [{ $eq: ["$isPaid", true] }, 1, 0],
+                },
+              },
+            },
+          },
+        ],
+        statusCounts: [
+          {
+            $group: {
+              _id: "$status",
+              count: { $sum: 1 },
+            },
+          },
+        ],
+      },
+    },
+  ]);
+
+  const summaryDoc = statsResult[0]?.summary?.[0] || {
+    totalOrders: 0,
+    activeRevenue: 0,
+    paidRevenue: 0,
+    paidOrdersCount: 0,
+  };
+
+  const statusMap = {
+    pending: 0,
+    processing: 0,
+    shipped: 0,
+    delivered: 0,
+    cancelled: 0,
+  };
+
+  for (const item of statsResult[0]?.statusCounts || []) {
+    if (item._id && Object.prototype.hasOwnProperty.call(statusMap, item._id)) {
+      statusMap[item._id] = item.count;
+    }
+  }
+
+  const nonCancelledCount = Math.max(
+    0,
+    summaryDoc.totalOrders - statusMap.cancelled,
+  );
+  const avgOrderValue =
+    nonCancelledCount > 0 ? summaryDoc.activeRevenue / nonCancelledCount : 0;
+
+  res.status(200).json({
+    status: "Success",
+    data: {
+      totalOrders: summaryDoc.totalOrders,
+      activeRevenue: Number(summaryDoc.activeRevenue.toFixed(2)),
+      paidRevenue: Number(summaryDoc.paidRevenue.toFixed(2)),
+      paidOrdersCount: summaryDoc.paidOrdersCount,
+      avgOrderValue: Number(avgOrderValue.toFixed(2)),
+      byStatus: statusMap,
+    },
+  });
 });

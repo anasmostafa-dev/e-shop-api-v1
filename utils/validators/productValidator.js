@@ -57,9 +57,7 @@ exports.createProductValidator = [
     }),
 
   check("colors")
-    .optional()
-    .isArray()
-    .withMessage("Colors should be array of string"),
+    .optional(),
   check("coverImage").notEmpty().withMessage("Cover image is required"),
   check("images")
     .optional()
@@ -126,16 +124,6 @@ exports.createProductValidator = [
 
       return true;
     }),
-  check("ratingsAvg")
-    .optional()
-    .isNumeric()
-    .withMessage("Product rating must ba a number")
-    .isFloat({ min: 1, max: 5 })
-    .withMessage("Product rating must be between 1.0 : 5.0"),
-  check("ratingsQty")
-    .optional()
-    .isNumeric()
-    .withMessage("Product ratings quantity must be a number"),
   validatorMiddleware,
 ];
 

@@ -93,11 +93,6 @@ exports.updateUserValidator = [
 // @desc  Rule for update password for user
 exports.changePasswordValidator = [
   check("id").isMongoId().withMessage("Invalid User id"),
-
-  body("currentPassword")
-    .notEmpty()
-    .withMessage("You must be enter current password"),
-
   body("passwordConfirm")
     .notEmpty()
     .withMessage("You must be enter password confirmation"),
@@ -107,30 +102,11 @@ exports.changePasswordValidator = [
     .withMessage("You must be enter new password")
     .isLength({ min: 6 })
     .withMessage("Password must be at least 6 characters")
-    .custom(async (val, { req }) => {
-      // 1- verify current password
-      const user = await userModel.findById(req.params.id);
-      if (!user) {
-        throw new Error("Not found user for this id");
-      }
-      const isCorrectPassword = await bcrypt.compare(
-        req.body.currentPassword,
-        user.password,
-      );
-      if (!isCorrectPassword) {
-        throw new Error("Incorrect current password");
-      }
-
-      // 2- verify password confirm
+    .custom((val, { req }) => {
+        // Verify password confirmation
       if (val !== req.body.passwordConfirm) {
         throw new Error("Password confirmation does not match password");
       }
-
-      // 3- check if password == curent password
-      if (val === req.body.currentPassword) {
-        throw new Error("Password must be different");
-      }
-
       return true;
     }),
   validatorMiddleware,

@@ -14,7 +14,7 @@ exports.uploadImagesProduct = uploadMultiImages([
 
 // 1- image processing for cover image
 exports.resizeImageProduct = asyncHandler(async (req, res, next) => {
-  if (req.files.coverImage) {
+  if (req.files?.coverImage) {
     const productImgCoverFilename = `product-${uuidv4()}-${Date.now()}-cover.jpeg`;
     await sharp(req.files.coverImage[0].buffer)
       .resize(2000, 1333)
@@ -22,14 +22,18 @@ exports.resizeImageProduct = asyncHandler(async (req, res, next) => {
       .jpeg({ quality: 95 })
       .toFile(`uploads/products/${productImgCoverFilename}`);
 
-    // save img in DB
     req.body.coverImage = productImgCoverFilename;
   }
 
-  // 2- image processing for images
-  if (req.files.images) {
-    req.body.images = [];
-    await Promise.all(
+  let savedImages = [];
+  if (req.body.images) {
+    savedImages = Array.isArray(req.body.images)
+      ? req.body.images
+      : [req.body.images];
+  }
+
+  if (req.files?.images) {
+    const newProcessedImages = await Promise.all(
       req.files.images.map(async (img, idx) => {
         const productImgFilename = `product-${uuidv4()}-${Date.now()}-${idx + 1}.jpeg`;
 
@@ -39,12 +43,16 @@ exports.resizeImageProduct = asyncHandler(async (req, res, next) => {
           .jpeg({ quality: 95 })
           .toFile(`uploads/products/${productImgFilename}`);
 
-        // save img in DB
-        req.body.images.push(productImgFilename);
+        return productImgFilename;
       }),
     );
-    next();
+
+    req.body.images = [...savedImages, ...newProcessedImages];
+  } else {
+    req.body.images = savedImages;
   }
+
+  next();
 });
 
 // @route  : GET /api/v1/products/
@@ -71,3 +79,84 @@ exports.updateProduct = factory.updateOne(productModel);
 // @desc   : Delete specific Product
 // @access : Private
 exports.deleteProduct = factory.deleteOne(productModel);
+
+// @route   : GET /api/v1/products/stats
+// @desc    : Get products & inventory KPIs (Admin/Manager)
+// @access  : protected/admin-manager
+exports.getProductsStats = asyncHandler(async (req, res, next) => {
+  const statsResult = await productModel.aggregate([
+    {
+      $addFields: {
+        safeQty: { $max: [0, { $ifNull: ["$quantity", 0] }] },
+        basePrice: { $max: [0, { $ifNull: ["$price", 0] }] },
+        discountPrice: { $ifNull: ["$priceAfterDiscount", null] },
+      },
+    },
+    {
+      $addFields: {
+        effectivePrice: {
+          $cond: [
+            {
+              $and: [
+                { $ne: ["$discountPrice", null] },
+                { $gt: ["$discountPrice", 0] },
+                { $lt: ["$discountPrice", "$basePrice"] },
+              ],
+            },
+            "$discountPrice",
+            "$basePrice",
+          ],
+        },
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        totalProducts: { $sum: 1 },
+        availableUnits: {
+          $sum: {
+            $cond: [{ $gt: ["$safeQty", 0] }, "$safeQty", 0],
+          },
+        },
+        lowStockCount: {
+          $sum: {
+            $cond: [
+              {
+                $and: [{ $gt: ["$safeQty", 0] }, { $lte: ["$safeQty", 5] }],
+              },
+              1,
+              0,
+            ],
+          },
+        },
+        outOfStockCount: {
+          $sum: {
+            $cond: [{ $eq: ["$safeQty", 0] }, 1, 0],
+          },
+        },
+        inventoryValue: {
+          $sum: { $multiply: ["$safeQty", "$effectivePrice"] },
+        },
+      },
+    },
+  ]);
+
+  const doc = statsResult[0] || {
+    totalProducts: 0,
+    availableUnits: 0,
+    lowStockCount: 0,
+    outOfStockCount: 0,
+    inventoryValue: 0,
+  };
+
+  res.status(200).json({
+    status: "Success",
+    data: {
+      totalProducts: doc.totalProducts,
+      availableUnits: doc.availableUnits,
+      lowStockCount: doc.lowStockCount,
+      outOfStockCount: doc.outOfStockCount,
+      inventoryValue: Number(Number(doc.inventoryValue || 0).toFixed(2)),
+    },
+  });
+});

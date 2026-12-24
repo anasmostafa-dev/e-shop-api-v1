@@ -8,6 +8,7 @@ const {
   deleteBrand,
   uploadeBrandImg,
   resizeImageBrand,
+  getBrandsStats,
 } = require("../controllers/brandController");
 const {
   createBrandValidator,
@@ -31,6 +32,11 @@ router
     createBrandValidator,
     /* #swagger.tags = ['Brands'] */ createBrand,
   );
+
+router
+  .route("/stats")
+  .get(protect, allowedTo("admin", "manager"), getBrandsStats);
+
 router
   .route("/:id")
   .get(getBrandValidator, /* #swagger.tags = ['Brands'] */ getBrand)

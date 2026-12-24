@@ -4,6 +4,18 @@ const couponModel = require("../models/couponModel");
 const productModel = require("../models/productModel");
 const ApiError = require("../utils/apiError");
 
+// helper function get effective unit price (discounted if available)
+const getEffectiveProductPrice = (product) => {
+  if (
+    typeof product.priceAfterDiscount === "number" &&
+    product.priceAfterDiscount > 0 &&
+    product.priceAfterDiscount < product.price
+  ) {
+    return product.priceAfterDiscount;
+  }
+  return product.price;
+};
+
 // helper function (calculation for total price)
 const calcTotalCartPrice = (cart) => {
   let totalPrice = 0;
@@ -43,6 +55,8 @@ exports.addProductToCart = asyncHandler(async (req, res, next) => {
   // check if quantity > 0
   // check if productId is valid
 
+  const unitPrice = getEffectiveProductPrice(product);
+
   let cart = await cartModel.findOne({ user: req.user._id });
   if (!cart) {
     // Create cart fot logged user with product
@@ -52,7 +66,7 @@ exports.addProductToCart = asyncHandler(async (req, res, next) => {
         {
           product: productId,
           color,
-          price: product.price,
+          price: unitPrice,
         },
       ],
     });
@@ -65,10 +79,11 @@ exports.addProductToCart = asyncHandler(async (req, res, next) => {
     if (productIndex > -1) {
       const cartItem = cart.cartItems[productIndex];
       cartItem.quantity += 1;
+      cartItem.price = unitPrice;
       cart.cartItems[productIndex] = cartItem;
     } else {
       // push product to cart if product not exist
-      cart.cartItems.push({ product: productId, color, price: product.price });
+      cart.cartItems.push({ product: productId, color, price: unitPrice });
     }
   }
 
@@ -95,13 +110,17 @@ exports.addProductToCart = asyncHandler(async (req, res, next) => {
 // @desc   : Get my cart
 // @access : protection/user
 exports.getLoggedUserCart = asyncHandler(async (req, res, next) => {
-  const cart = await cartModel.findOne({ user: req.user._id });
+  const cart = await cartModel.findOne({ user: req.user._id }).populate({
+    path: "cartItems.product",
+    select:
+      "title desc coverImage price priceAfterDiscount quantity colors brand",
+  });
+
   if (!cart) {
     return next(
       new ApiError(`There is no cart for this user id: ${req.user._id}`, 404),
     );
   }
-  cart.totalPriceAfterDiscount = undefined;
 
   const { totalQuantity, numOfCartItems } = calcCartItemsAndQuantity(cart);
 
@@ -119,13 +138,19 @@ exports.getLoggedUserCart = asyncHandler(async (req, res, next) => {
 // @desc   : Delete specific item in cart
 // @access : protection/user
 exports.removeSpecificItemCart = asyncHandler(async (req, res, next) => {
-  const cart = await cartModel.findOneAndUpdate(
-    { user: req.user._id },
-    {
-      $pull: { cartItems: { _id: req.params.itemId } },
-    },
-    { new: true },
-  );
+  const cart = await cartModel
+    .findOneAndUpdate(
+      { user: req.user._id },
+      {
+        $pull: { cartItems: { _id: req.params.itemId } },
+      },
+      { new: true },
+    )
+    .populate({
+      path: "cartItems.product",
+      select:
+        "title desc coverImage price priceAfterDiscount quantity colors brand",
+    });
 
   if (!cart) {
     return next(new ApiError("There is no cart for this user", 404));
@@ -165,7 +190,11 @@ exports.deleteLoggedUserCart = asyncHandler(async (req, res, next) => {
 // @access : protection/user
 exports.updateItemQuantity = asyncHandler(async (req, res, next) => {
   const { quantity } = req.body;
-  const cart = await cartModel.findOne({ user: req.user._id });
+  const cart = await cartModel.findOne({ user: req.user._id }).populate({
+    path: "cartItems.product",
+    select:
+      "title desc coverImage price priceAfterDiscount quantity colors brand",
+  });
 
   if (!cart) {
     return next(new ApiError("There is no cart for this user", 404));
@@ -177,7 +206,13 @@ exports.updateItemQuantity = asyncHandler(async (req, res, next) => {
 
   if (itemIndex > -1) {
     const cartItem = cart.cartItems[itemIndex];
+    const prodId = cartItem.product?._id || cartItem.product;
+    const product = await productModel.findById(prodId);
+
     cartItem.quantity = quantity;
+    if (product) {
+      cartItem.price = getEffectiveProductPrice(product);
+    }
     cart.cartItems[itemIndex] = cartItem;
   } else {
     return next(
@@ -219,7 +254,11 @@ exports.applyCouponOnCart = asyncHandler(async (req, res, next) => {
   }
 
   // 2- Get cart to get total cart price
-  const cart = await cartModel.findOne({ user: req.user._id });
+  const cart = await cartModel.findOne({ user: req.user._id }).populate({
+    path: "cartItems.product",
+    select:
+      "title desc coverImage price priceAfterDiscount quantity colors brand",
+  });
   if (!cart) {
     return next(new ApiError("There is no cart for this user", 404));
   }
@@ -241,6 +280,36 @@ exports.applyCouponOnCart = asyncHandler(async (req, res, next) => {
 
   res.status(200).json({
     status: "Success",
+    summary: {
+      numOfCartItems,
+      totalQuantity,
+    },
+    data: cart,
+  });
+});
+
+// @route  : DELETE /api/v1/cart/coupon
+// @desc   : Remove applied coupon from cart
+// @access : protection/user
+exports.removeCouponFromCart = asyncHandler(async (req, res, next) => {
+  const cart = await cartModel.findOne({ user: req.user._id }).populate({
+    path: "cartItems.product",
+    select:
+      "title desc coverImage price priceAfterDiscount quantity colors brand",
+  });
+
+  if (!cart) {
+    return next(new ApiError("There is no cart for this user", 404));
+  }
+
+  cart.totalPriceAfterDiscount = undefined;
+  await cart.save();
+
+  const { totalQuantity, numOfCartItems } = calcCartItemsAndQuantity(cart);
+
+  res.status(200).json({
+    status: "Success",
+    message: "Coupon removed successfully",
     summary: {
       numOfCartItems,
       totalQuantity,

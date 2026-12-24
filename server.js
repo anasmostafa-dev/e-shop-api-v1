@@ -31,20 +31,29 @@ const app = express();
 connectDB();
 
 // Security headers
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }),
+);
 
 // App configuration
 app.set("query parser", "extended");
 
 // enable other domains to access your applications
-app.use(cors());
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+    credentials: true,
+  }),
+);
 app.options("/{*splat}", cors());
 app.use(compression());
 
 // Limit each IP to 100 requests per `window` (here, per 15 minutes).
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  limit: 100,
+  limit: 1000,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   ipv6Subnet: 56,

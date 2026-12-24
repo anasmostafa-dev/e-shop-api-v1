@@ -9,6 +9,7 @@ const {
   cancelOrder,
   updateOrderIsPaid,
   checkoutSession,
+  getOrdersStats,
 } = require("../controllers/orderController");
 const {
   updateOrderStatusValidator,
@@ -16,6 +17,7 @@ const {
 
 const router = express.Router();
 
+router.get("/stats", protect, allowedTo("admin", "manager"), getOrdersStats);
 router.get(
   "/checkout-session/:cartId",
   protect,
@@ -25,7 +27,11 @@ router.get(
 
 router
   .route("/:cartId")
-  .post(protect, allowedTo("user"), /* #swagger.tags = ['Orders'] */ createCashOrder);
+  .post(
+    protect,
+    allowedTo("user"),
+    /* #swagger.tags = ['Orders'] */ createCashOrder,
+  );
 
 router.get(
   "/",
