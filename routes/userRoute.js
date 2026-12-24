@@ -45,6 +45,8 @@ router.put(
 );
 router.put(
   "/updateMe",
+  uploadeUserImg,
+  resizeImageUser,
   updateLoggedUserValidator,
   /* #swagger.tags = ['Users'] */ updateLoggedUserData,
 );

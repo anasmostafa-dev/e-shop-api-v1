@@ -7,23 +7,25 @@ const brandModel = require("../models/brandModel");
 const factory = require("./factoryHandler");
 const { uploadSingleImg } = require("../middlewares/uploadImageMiddleware");
 const productModel = require("../models/productModel");
+const uploadToCloudinary = require("../utils/uploadToCloudinary");
 
 // upload single image
 exports.uploadeBrandImg = uploadSingleImg("image");
 
 // image processing
 exports.resizeImageBrand = asyncHandler(async (req, res, next) => {
-  const filename = `brand-${uuidv4()}-${Date.now()}.jpeg`;
-
   if (req.file) {
-    await sharp(req.file.buffer)
-      .resize(600, 600)
-      .toFormat("jpeg")
+    const imageBuffer = await sharp(req.file.buffer)
+      .resize(600, 600, { fit: "inside", withoutEnlargement: true })
       .jpeg({ quality: 95 })
-      .toFile(`uploads/brands/${filename}`);
+      .toBuffer();
 
-    // save img in DB
-    req.body.image = filename;
+    const publicId = `brand-${uuidv4()}-${Date.now()}`;
+    req.body.image = await uploadToCloudinary(
+      imageBuffer,
+      "e-shop/brands",
+      publicId,
+    );
   }
 
   next();

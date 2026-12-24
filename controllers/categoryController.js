@@ -7,23 +7,25 @@ const categoryModel = require("../models/categoryModel");
 const factory = require("./factoryHandler");
 const { uploadSingleImg } = require("../middlewares/uploadImageMiddleware");
 const productModel = require("../models/productModel");
+const uploadToCloudinary = require("../utils/uploadToCloudinary");
 
 // upload single image
 exports.uploadeCategoryImg = uploadSingleImg("image");
 
 // image processing
 exports.resizeImageCategory = asyncHandler(async (req, res, next) => {
-  const filename = `category-${uuidv4()}-${Date.now()}.jpeg`;
-
   if (req.file) {
-    await sharp(req.file.buffer)
-      .resize(600, 600)
-      .toFormat("jpeg")
+    const imageBuffer = await sharp(req.file.buffer)
+      .resize(600, 600, { fit: "inside", withoutEnlargement: true })
       .jpeg({ quality: 93 })
-      .toFile(`uploads/categories/${filename}`);
+      .toBuffer();
 
-    // save img in DB
-    req.body.image = filename;
+    const publicId = `category-${uuidv4()}-${Date.now()}`;
+    req.body.image = await uploadToCloudinary(
+      imageBuffer,
+      "e-shop/categories",
+      publicId,
+    );
   }
 
   next();

@@ -25,8 +25,7 @@ const categorySchema = new mongoose.Schema(
 
 const setImageURL = (doc) => {
   if (doc.image && !doc.image.startsWith("http")) {
-    const imageURL = `${process.env.BASE_URL}/categories/${doc.image}`;
-    doc.image = imageURL;
+    doc.image = `${process.env.BASE_URL}/categories/${doc.image}`;
   }
 };
 

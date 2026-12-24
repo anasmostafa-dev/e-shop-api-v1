@@ -23,10 +23,17 @@ const brandSchema = new mongoose.Schema(
 );
 
 const setImageURL = (doc) => {
-  if (doc.image && !doc.image.startsWith("http")) {
-    const imageURL = `${process.env.BASE_URL}/brands/${doc.image}`;
-    doc.image = imageURL;
+  if (!doc || !doc.image) return;
+
+  if (/^https?:\/\//i.test(doc.image)) {
+    return;
   }
+
+  const baseUrl = (process.env.BASE_URL || "").replace(/\/+$/, "");
+  const cleanFile = String(doc.image).replace(/^\/+/, "");
+  doc.image = baseUrl
+    ? `${baseUrl}/brands/${cleanFile}`
+    : `/brands/${cleanFile}`;
 };
 
 // for getOne, getAll, update

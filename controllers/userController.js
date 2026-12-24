@@ -9,23 +9,25 @@ const factory = require("./factoryHandler");
 const { uploadSingleImg } = require("../middlewares/uploadImageMiddleware");
 const ApiError = require("../utils/apiError");
 const generateToken = require("../utils/generateToken");
+const uploadToCloudinary = require("../utils/uploadToCloudinary");
 
 // upload single image
 exports.uploadeUserImg = uploadSingleImg("image");
 
 // image processing
 exports.resizeImageUser = asyncHandler(async (req, res, next) => {
-  const filename = `user-${uuidv4()}-${Date.now()}.jpeg`;
-
   if (req.file) {
-    await sharp(req.file.buffer)
-      .resize(600, 600)
-      .toFormat("jpeg")
+    const imageBuffer = await sharp(req.file.buffer)
+      .resize(600, 600, { fit: "cover", position: "centre" })
       .jpeg({ quality: 95 })
-      .toFile(`uploads/users/${filename}`);
+      .toBuffer();
 
-    // save img in DB
-    req.body.image = filename;
+    const publicId = `user-${uuidv4()}-${Date.now()}`;
+    req.body.image = await uploadToCloudinary(
+      imageBuffer,
+      "e-shop/users",
+      publicId,
+    );
   }
 
   next();
