@@ -96,21 +96,14 @@ productSchema.pre(/^find/, function () {
 });
 
 const setImageURL = (doc) => {
-  if (doc.coverImage && !doc.coverImage.startsWith("http")) {
-    const imageURL = `${process.env.BASE_URL}/products/${doc.coverImage}`;
-    doc.coverImage = imageURL;
-  }
-  if (doc.images && Array.isArray(doc.images)) {
-    const imagesList = [];
-    doc.images.forEach((image) => {
-      if (image && !image.startsWith("http")) {
-        imagesList.push(`${process.env.BASE_URL}/products/${image}`);
-      } else {
-        imagesList.push(image);
-      }
-    });
-    doc.images = imagesList;
-  }
+  const normalize = (val) => {
+    if (!val) return val;
+    if (val.startsWith("http://") || val.startsWith("https://")) return val;
+    return `${process.env.BASE_URL}/products/${val}`;
+  };
+
+  if (doc.coverImage) doc.coverImage = normalize(doc.coverImage);
+  if (Array.isArray(doc.images)) doc.images = doc.images.map(normalize);
 };
 
 // for getOne, getAll, update

@@ -15,14 +15,17 @@ exports.uploadImagesProduct = uploadMultiImages([
 // 1- image processing for cover image
 exports.resizeImageProduct = asyncHandler(async (req, res, next) => {
   if (req.files?.coverImage) {
-    const productImgCoverFilename = `product-${uuidv4()}-${Date.now()}-cover.jpeg`;
-    await sharp(req.files.coverImage[0].buffer)
-      .resize(2000, 1333)
-      .toFormat("jpeg")
-      .jpeg({ quality: 95 })
-      .toFile(`uploads/products/${productImgCoverFilename}`);
+    const coverId = `product-${uuidv4()}-${Date.now()}-cover`;
+    const coverBuffer = await sharp(req.files.coverImage[0].buffer)
+      .resize(1600, 1066, { fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 88 })
+      .toBuffer();
 
-    req.body.coverImage = productImgCoverFilename;
+    req.body.coverImage = await uploadToCloudinary(
+      coverBuffer,
+      "e-shop/products",
+      coverId,
+    );
   }
 
   let savedImages = [];
@@ -35,15 +38,14 @@ exports.resizeImageProduct = asyncHandler(async (req, res, next) => {
   if (req.files?.images) {
     const newProcessedImages = await Promise.all(
       req.files.images.map(async (img, idx) => {
-        const productImgFilename = `product-${uuidv4()}-${Date.now()}-${idx + 1}.jpeg`;
+        const imgId = `product-${uuidv4()}-${Date.now()}-${idx + 1}`;
 
-        await sharp(img.buffer)
-          .resize(2000, 1333)
-          .toFormat("jpeg")
-          .jpeg({ quality: 95 })
-          .toFile(`uploads/products/${productImgFilename}`);
+        const imgBuffer = await sharp(img.buffer)
+          .resize(1600, 1066, { fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality: 88 })
+          .toBuffer();
 
-        return productImgFilename;
+        return uploadToCloudinary(imgBuffer, "e-shop/products", imgId);
       }),
     );
 
