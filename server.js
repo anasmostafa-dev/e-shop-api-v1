@@ -43,7 +43,7 @@ app.set("query parser", "extended");
 // enable other domains to access your applications
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: ["http://localhost:5173", "https://eshop-beta-nine.vercel.app"],
     credentials: true,
   }),
 );
