@@ -6,6 +6,7 @@ const asyncHandler = require("express-async-handler");
 const productModel = require("../models/productModel");
 const factory = require("./factoryHandler");
 const { uploadMultiImages } = require("../middlewares/uploadImageMiddleware");
+const uploadToCloudinary = require("../utils/uploadToCloudinary");
 
 exports.uploadImagesProduct = uploadMultiImages([
   { name: "coverImage", maxCount: 1 },
