@@ -27,6 +27,7 @@ const { webhookCheckout } = require("./controllers/orderController");
 
 const app = express();
 
+app.set("trust proxy", 1);
 // connect to database
 connectDB();
 
