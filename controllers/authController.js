@@ -20,7 +20,7 @@ const createSendToken = (user, statusCode, res, data) => {
     httpOnly: true, // Secure: XSS
     secure: true, // allow production only protocol HTTPS
     path: "/",
-    sameSite: "none", // Secure: CSRF
+    sameSite: "lax", // Secure: CSRF
   };
 
   res.cookie("token", token, cookieOptions);
@@ -96,8 +96,8 @@ exports.logout = asyncHandler(async (req, res, next) => {
     expires: new Date(Date.now() + 10 * 1000),
     httpOnly: true,
     secure: true,
-    sameSite: "none",
     path: "/",
+    sameSite: "lax",
   });
   res
     .status(200)
