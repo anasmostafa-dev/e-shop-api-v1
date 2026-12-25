@@ -12,7 +12,6 @@ const { sanitizeUser } = require("../utils/sanitizaData");
 // Helper function to generatetoken and send it in cookies
 const createSendToken = (user, statusCode, res, data) => {
   const token = generateToken(user._id);
-  const isProduction = process.env.NODE_ENV === "production";
 
   const cookieExpiresInDays =
     parseInt(process.env.JWT_COOKIE_EXPIRES_IN, 10) || 90;
@@ -26,6 +25,20 @@ const createSendToken = (user, statusCode, res, data) => {
 
   res.cookie("token", token, cookieOptions);
 
+  const rawSetCookie = res.getHeader("Set-Cookie");
+  console.log("[SET_COOKIE_CHECK]", {
+    count: Array.isArray(rawSetCookie)
+      ? rawSetCookie.length
+      : rawSetCookie
+        ? 1
+        : 0,
+    sample: Array.isArray(rawSetCookie)
+      ? rawSetCookie.map((s) => s.split(";").slice(1).join(";"))
+      : String(rawSetCookie || "")
+          .split(";")
+          .slice(1)
+          .join(";"),
+  });
   res.status(statusCode).json({
     status: "success",
     data: data || sanitizeUser(user),
