@@ -20,6 +20,7 @@ const createSendToken = (user, statusCode, res, data) => {
     expires: new Date(Date.now() + cookieExpiresInDays * 24 * 60 * 60 * 1000),
     httpOnly: true, // Secure: XSS
     secure: true, // allow production only protocol HTTPS
+    path: "/",
     sameSite: "none", // Secure: CSRF
   };
 
@@ -81,8 +82,9 @@ exports.logout = asyncHandler(async (req, res, next) => {
   res.cookie("token", "loggedout", {
     expires: new Date(Date.now() + 10 * 1000),
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
+    secure: true,
+    sameSite: "none",
+    path: "/",
   });
   res
     .status(200)

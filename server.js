@@ -41,9 +41,23 @@ app.use(
 app.set("query parser", "extended");
 
 // enable other domains to access your applications
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://eshop-beta-nine.vercel.app",
+  ...(process.env.FRONTEND_URLS
+    ? process.env.FRONTEND_URLS.split(",").map((origin) => origin.trim())
+    : []),
+  ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
+];
+
 app.use(
   cors({
-    origin: ["http://localhost:5173", "https://eshop-beta-nine.vercel.app"],
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      callback(new Error("Not allowed by CORS"));
+    },
     credentials: true,
   }),
 );
