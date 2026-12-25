@@ -88,6 +88,25 @@ app.use(express.static(path.join(__dirname, "uploads")));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
+app.use((req, res, next) => {
+  if (req.path.includes("/auth") || req.path.includes("/me")) {
+    const start = Date.now();
+    res.on("finish", () => {
+      console.log("[AUTH_DEBUG]", {
+        method: req.method,
+        path: req.originalUrl,
+        status: res.statusCode,
+        origin: req.headers.origin,
+        ua: req.headers["user-agent"]?.slice(0, 80),
+        hasCookieHeader: Boolean(req.headers.cookie),
+        hasSetCookie: Boolean(res.getHeader("Set-Cookie")),
+        ms: Date.now() - start,
+      });
+    });
+  }
+  next();
+});
+
 // To apply sanitization
 app.use((req, res, next) => {
   if (req.body) mongoSanitize.sanitize(req.body);
